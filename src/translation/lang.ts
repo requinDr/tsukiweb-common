@@ -1,10 +1,5 @@
 import { Entries } from "../types"
 
-export type ImageRedirect<format extends string> = {
-	thumb: format,
-	hd: format
-}
-
 export type TextImage = {
 	bg?: string,
 } & (
