@@ -1,47 +1,61 @@
+/**
+ * Give translated scenes the same page breaks as the reference (japanese)
+ * scenes, so that a page number shows the same text in every language.
+ *
+ * 1. Split both scripts in sections, using the commands they share.
+ * 2. In each section, pair the text lines of both scripts.
+ * 3. Put a page break after a translated line only if there is one after
+ *    its paired reference line.
+ */
 import { Block, CommandToken, TextToken, Token } from './parsers/utils.ts'
 
-type Section = {
-	/** index in the block of each text token of the section */
+type PageLayout = {
+	/** commands used to split the script in sections */
+	anchors: string[]
+	/** number of text lines before each anchor */
+	offsets: number[]
+	/** token index of each text line */
 	texts: number[]
-	/** number of text lines of the section placed before each page break,
-	 * associated with the index of the page break in the block */
+	/** length of each text line */
+	lengths: number[]
+	/** page breaks: number of text lines before it => its token index.
+	 * A page break right after an anchor is not listed. */
 	breaks: Map<number, number>
 }
 
-type PageLayout = {
-	/** commands delimiting the sections */
-	anchors: string[]
-	/** sections[i] is placed right before anchors[i] */
-	sections: Section[]
-}
-
 const IGNORED_COMMANDS = ['br']
+
+/** A section is skipped when the two scripts differ by more than this number
+ * of lines and by more than this ratio of its lines. */
+const MAX_LINES_DIFFERENCE = 2
+const MAX_LINES_DIFFERENCE_RATIO = 0.12
 
 function isPageBreak(token: Token|undefined): token is CommandToken {
 	return token instanceof CommandToken && token.cmd == '\\'
 }
 
 function getPageLayout(block: Block): PageLayout {
-	const anchors: string[] = []
-	let section: Section = { texts: [], breaks: new Map() }
-	const sections = [section]
+	const layout: PageLayout = {
+		anchors: [], offsets: [], texts: [], lengths: [], breaks: new Map()
+	}
 	for (const [i, token] of block.tokens.entries()) {
 		if (token instanceof TextToken) {
-			section.texts.push(i)
+			layout.texts.push(i)
+			layout.lengths.push(token.text.length)
 		} else if (isPageBreak(token)) {
-			section.breaks.set(section.texts.length, i)
+			if (layout.offsets.at(-1) != layout.texts.length)
+				layout.breaks.set(layout.texts.length, i)
 		} else if (!(token instanceof CommandToken && IGNORED_COMMANDS.includes(token.cmd))) {
-			anchors.push(token.toString())
-			section = { texts: [], breaks: new Map() }
-			sections.push(section)
+			layout.anchors.push(token.toString())
+			layout.offsets.push(layout.texts.length)
 		}
 	}
-	return { anchors, sections }
+	return layout
 }
 
 /**
- * Longest common subsequence.
- * @returns for each item of `a`, the index of the matching item in `b`, or -1
+ * Find the items both lists have in common, in the same order.
+ * @returns for each item of `a`, the index of the same item in `b`, or -1
  */
 function matchSequences(a: string[], b: string[]): number[] {
 	const n = a.length, m = b.length
@@ -66,41 +80,89 @@ function matchSequences(a: string[], b: string[]): number[] {
 }
 
 /**
- * List the pairs of sections surrounded by the same commands in both scripts.
+ * Pair the text lines of a section of the reference with the ones of the
+ * same section of the translation. Some lines can stay alone. Lines are
+ * paired when they have similar lengths and the same page break after them.
+ * @returns `counts`, where the first `i` lines of the reference section
+ * 		match the first `counts[i]` lines of the translated section
  */
-function* matchSections(ref: PageLayout, layout: PageLayout): Generator<[Section, Section]> {
-	const matches = matchSequences(ref.anchors, layout.anchors)
-	const refCount = ref.anchors.length, count = layout.anchors.length
-	for (let i = 0; i <= refCount; i++) {
-		const j = (i < refCount) ? matches[i] : count
-		if (j < 0)
-			continue
-		const sameStart = (i == 0) ? j == 0 : matches[i-1] == j-1 && j > 0
-		if (sameStart)
-			yield [ref.sections[i], layout.sections[j]]
+function pairLines(ref: PageLayout, refStart: number, refEnd: number,
+				   layout: PageLayout, start: number, end: number): number[] {
+	const n = refEnd - refStart, m = end - start
+	if (n == m)
+		return Array.from({ length: n + 1 }, (_, i) => i)
+
+	const sum = (values: number[]) => values.reduce((a, b) => a + b, 0)
+	const lengthRatio = sum(layout.lengths) / sum(ref.lengths)
+	const pairCost = (i: number, j: number) => {
+		const refLength = ref.lengths[refStart + i - 1] * lengthRatio
+		const length = layout.lengths[start + j - 1]
+		const sameBreak = ref.breaks.has(refStart + i) == layout.breaks.has(start + j)
+		return Math.abs(Math.log((length + 1) / (refLength + 1))) + (sameBreak ? 0 : 1)
 	}
+	const costs = Array.from({ length: n + 1 }, () => new Float64Array(m + 1))
+	for (let i = 0; i <= n; i++) {
+		for (let j = 0; j <= m; j++) {
+			if (i == 0 || j == 0)
+				costs[i][j] = i + j
+			else
+				costs[i][j] = Math.min(costs[i-1][j] + 1, costs[i][j-1] + 1,
+					costs[i-1][j-1] + pairCost(i, j))
+		}
+	}
+	const counts = new Array<number>(n + 1).fill(-1)
+	for (let i = n, j = m; i > 0;) {
+		if (counts[i] < 0 || !layout.breaks.has(start + counts[i]))
+			counts[i] = j
+		if (j > 0 && costs[i][j] == costs[i-1][j-1] + pairCost(i, j)) {
+			i--
+			j--
+		} else if (j > 0 && costs[i][j] == costs[i][j-1] + 1) {
+			j--
+		} else {
+			i--
+		}
+	}
+	return counts
 }
 
 /**
- * Move the page breaks of the block to the same positions as in the reference
- * block: insert the missing ones, and replace the extra ones with click waits.
- * @param reference page layout of the same block in the reference language
- * @param block block of the translated script to fix
- * @returns the number of inserted and removed page breaks
+ * Give the block the same page breaks as the reference: add the missing
+ * ones, and turn the extra ones into click waits.
+ * @param reference layout of the same block in the reference language
+ * @param block translated block to fix
+ * @returns the number of page breaks added and removed
  */
 function alignPageBreaks(reference: PageLayout, block: Block): number {
-	const changes: [number, boolean][] = []
-	for (const [refSection, section] of matchSections(reference, getPageLayout(block))) {
-		if (refSection.texts.length != section.texts.length)
+	const layout = getPageLayout(block)
+	const matches = matchSequences(reference.anchors, layout.anchors)
+	const changes: [index: number, insert: boolean][] = []
+	let refStart = 0, start = 0
+	for (let a = 0; a <= reference.anchors.length; a++) {
+		const isLast = a == reference.anchors.length
+		if (!isLast && matches[a] < 0)
 			continue
-		for (const [n, index] of section.breaks) {
-			if (n > 0 && !refSection.breaks.has(n))
-				changes.push([index, false])
+		const refEnd = isLast ? reference.texts.length : reference.offsets[a]
+		const end = isLast ? layout.texts.length : layout.offsets[matches[a]]
+		const refCount = refEnd - refStart, count = end - start
+		const maxDifference = Math.max(MAX_LINES_DIFFERENCE,
+			MAX_LINES_DIFFERENCE_RATIO * Math.max(refCount, count))
+		if (refCount > 0 && count > 0 && Math.abs(refCount - count) <= maxDifference) {
+			const counts = pairLines(reference, refStart, refEnd, layout, start, end)
+			const expectedBreaks = new Set<number>()
+			for (let i = 1; i <= refCount; i++) {
+				if (reference.breaks.has(refStart + i) && counts[i] > 0)
+					expectedBreaks.add(start + counts[i])
+			}
+			for (let n = start + 1; n <= end; n++) {
+				if (expectedBreaks.has(n) && !layout.breaks.has(n))
+					changes.push([layout.texts[n-1] + 1, true])
+				else if (!expectedBreaks.has(n) && layout.breaks.has(n))
+					changes.push([layout.breaks.get(n)!, false])
+			}
 		}
-		for (const n of refSection.breaks.keys()) {
-			if (n > 0 && !section.breaks.has(n))
-				changes.push([section.texts[n-1] + 1, true])
-		}
+		refStart = refEnd
+		start = end
 	}
 	changes.sort(([a], [b]) => b - a)
 	for (const [index, insert] of changes) {
