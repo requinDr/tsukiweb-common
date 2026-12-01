@@ -1,0 +1,285 @@
+@use 'mixins' as *;
+
+$slide-spacing: 30%;
+
+@each $property in swipe, pull, pull-opacity {
+	@property --#{$property} {
+		syntax: "*";
+		inherits: false;
+	}
+}
+
+.viewer {
+	--viewer-backdrop: #000;
+	--viewer-padding: 16px;
+	--slide-padding: 8px;
+	--thumbnail-width: 128px;
+	--thumbnail-height: 96px;
+	--thumbnail-gap: 16px;
+
+	position: fixed;
+	inset: 0;
+	width: 100%;
+	height: 100%;
+	max-width: none;
+	max-height: none;
+	margin: 0;
+	padding: 0;
+	border: 0;
+	color: inherit;
+	display: grid;
+	grid-template:
+		"main" minmax(0, 1fr)
+		"thumbnails" auto
+		"footer" auto
+		/ minmax(0, 1fr);
+	overflow: hidden;
+	background-color: var(--viewer-backdrop);
+	outline: none;
+	user-select: none;
+	-webkit-touch-callout: none;
+	overscroll-behavior: contain;
+	transition: opacity 250ms ease;
+
+	@starting-style {
+		opacity: 0;
+	}
+
+	&.closing {
+		opacity: 0;
+	}
+
+	&::backdrop {
+		display: none;
+	}
+
+	@include mobile-landscape {
+		grid-template:
+			"thumbnails main" minmax(0, 1fr)
+			"footer footer" auto
+			/ auto minmax(0, 1fr);
+	}
+
+	@media (prefers-reduced-motion: reduce) {
+		transition: none;
+	}
+}
+
+.main {
+	grid-area: main;
+	position: relative;
+	overflow: hidden;
+	touch-action: none;
+}
+
+.track {
+	position: absolute;
+	inset: 0;
+	display: flex;
+	gap: $slide-spacing;
+	--along: calc(var(--index) * #{-100% - $slide-spacing} + var(--swipe, 0px));
+	transform: translate3d(var(--along), var(--pull, 0px), 0);
+	opacity: var(--pull-opacity, 1);
+	transition: transform var(--anim, 0s), opacity var(--anim, 0s);
+	will-change: transform;
+
+	@include mobile-landscape {
+		flex-direction: column;
+		transform: translate3d(var(--pull, 0px), var(--along), 0);
+	}
+}
+
+.slide {
+	position: relative;
+	flex: 0 0 100%;
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	min-width: 0;
+	min-height: 0;
+	border: var(--slide-padding) solid transparent;
+
+	img {
+		max-width: 100%;
+		max-height: 100%;
+		object-fit: contain;
+		touch-action: none;
+		-webkit-user-drag: none;
+		transform-origin: center;
+
+		&.loading {
+			opacity: 0;
+		}
+	}
+
+	.header {
+		position: absolute;
+		top: calc(2em - var(--slide-padding));
+		right: calc(-1 * var(--slide-padding));
+		z-index: 1;
+		padding: .4em 1em .4em 2em;
+		font-size: 1.2em;
+		background-image: linear-gradient(270deg, var(--surface-dark) 40%, transparent);
+	}
+}
+
+.nav {
+	position: absolute;
+	top: var(--viewer-padding);
+	height: calc(var(--thumbnail-height) + 2px);
+	padding: 0 16px;
+
+	&.prev { left: 0; }
+	&.next { right: 0; }
+
+	@include mobile-landscape {
+		top: auto;
+		left: var(--viewer-padding);
+		right: auto;
+		width: calc(var(--thumbnail-width) + 2px);
+		height: auto;
+		padding: 16px 0;
+
+		&.prev { top: 0; left: var(--viewer-padding); }
+		&.next { bottom: 0; right: auto; left: var(--viewer-padding); }
+
+		svg { rotate: 90deg; }
+	}
+}
+
+.thumbnails {
+	grid-area: thumbnails;
+	position: relative;
+	overflow: hidden;
+	padding: var(--viewer-padding);
+	background-color: var(--viewer-backdrop);
+	display: flex;
+	justify-content: center;
+
+	@include mobile-landscape {
+		flex-direction: column;
+	}
+}
+
+.thumbnailsTrack {
+	--step: calc(var(--thumbnail-width) + 2px + var(--thumbnail-gap));
+	--offset: calc(((var(--count) - 1) / 2 - var(--index)) * var(--step));
+	flex: none;
+	display: flex;
+	gap: var(--thumbnail-gap);
+	transform: translateX(var(--offset));
+	transition: transform var(--anim, 0s);
+
+	@include mobile-landscape {
+		--step: calc(var(--thumbnail-height) + 2px + var(--thumbnail-gap));
+		flex-direction: column;
+		transform: translateY(var(--offset));
+	}
+}
+
+.thumbnail {
+	flex: 0 0 auto;
+	position: relative;
+	box-sizing: content-box;
+	width: var(--thumbnail-width);
+	height: var(--thumbnail-height);
+	padding: 0;
+	overflow: hidden;
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	cursor: pointer;
+	appearance: none;
+	background: #000;
+	border: 1px solid var(--surface-light);
+	border-radius: 2px;
+	outline: none;
+	-webkit-tap-highlight-color: transparent;
+	animation: viewer-thumbnail-fadein .5s ease-in-out;
+
+	img {
+		max-width: 100%;
+		max-height: 100%;
+		object-fit: contain;
+		-webkit-user-drag: none;
+	}
+
+	&.active {
+		border-color: var(--surface-light-active);
+
+		&::after {
+			content: '';
+			position: absolute;
+			inset: 0;
+			box-shadow: var(--selected-shadow);
+		}
+	}
+}
+
+@keyframes viewer-thumbnail-fadein {
+	from { opacity: 0; }
+	to { opacity: 1; }
+}
+
+.loadingIcon {
+	position: absolute;
+	top: 50%;
+	left: 50%;
+	width: 32px;
+	height: 32px;
+	transform: translate(-50%, -50%);
+	color: hsl(0 0% 100% / 80%);
+	animation: viewer-delayed-fadein 1s linear;
+
+	.thumbnail & {
+		filter: drop-shadow(2px 2px 2px rgb(0 0 0 / 80%));
+	}
+
+	line {
+		animation: viewer-stroke-opacity 1s linear infinite;
+		@for $i from 1 through 8 {
+			&:nth-of-type(#{$i}) {
+				animation-delay: #{-2 + $i * .125}s;
+			}
+		}
+	}
+
+	@media (prefers-reduced-motion: reduce) {
+		&, line { animation: none; }
+	}
+}
+
+@keyframes viewer-delayed-fadein {
+	0%, 80% { opacity: 0; }
+	100% { opacity: 1; }
+}
+
+@keyframes viewer-stroke-opacity {
+	from { stroke-opacity: 1; }
+	to { stroke-opacity: .125; }
+}
+
+.vignette {
+	--vignette-size: 12%;
+	position: absolute;
+	inset: 0;
+	pointer-events: none;
+	background: linear-gradient(to right,
+		var(--viewer-backdrop) 0,
+		transparent var(--vignette-size) calc(100% - var(--vignette-size)),
+		var(--viewer-backdrop) 100%);
+
+	@include mobile-landscape {
+		background: linear-gradient(to bottom,
+			var(--viewer-backdrop) 0,
+			transparent var(--vignette-size) calc(100% - var(--vignette-size)),
+			var(--viewer-backdrop) 100%);
+	}
+
+	@media (min-width: 1200px) { --vignette-size: 8%; }
+	@media (min-width: 2000px) { --vignette-size: 5%; }
+}
+
+.footer {
+	grid-area: footer;
+}
