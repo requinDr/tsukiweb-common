@@ -439,7 +439,7 @@ export const BBTypeWriter = memo(({text, dict = defaultBBcodeDict, charDelay,
 		return tree.tag == "" ? tree : {tag: "", arg: "", content: [tree]}
 	}, [text])
 	const ctx: TypewriterContext = {dict, unitRef, count: 0}
-	let resultNode = tagToTypewriterJSX(root, ctx, props, true)
+	let resultNode = tagToTypewriterJSX(root, ctx, {translate: "no", ...props}, true)
 	const renderedUnits = ctx.count
 	useLayoutEffect(()=> {
 		unitCount.current = renderedUnits
