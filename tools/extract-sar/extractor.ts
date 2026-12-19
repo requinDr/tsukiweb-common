@@ -24,7 +24,7 @@ function parseEntries(buffer: Buffer, fileCount: number, baseOffset: number) {
     const filenameEnd = buffer.indexOf('\0', offset)
     if (filenameEnd === -1) break
 
-    const filename = buffer.subarray(offset, filenameEnd).toString('ascii').trim()
+    const filename = buffer.subarray(offset, filenameEnd).toString('ascii').trim().replace(/\\/g, '/')
     offset = filenameEnd + 1
 
     const relativeOffset = buffer.readUInt32BE(offset)
