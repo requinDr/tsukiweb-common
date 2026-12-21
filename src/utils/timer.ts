@@ -2,7 +2,7 @@ export default class Timer {
 	private time: number
 	private timestamp: number
 	private callback: ()=> void
-	private timeout: NodeJS.Timeout | NodeJS.Timer | 0 // setTimeout ref. underlying type is number
+	private timeout: NodeJS.Timeout | 0 // setTimeout ref. underlying type is number
 	private loop: boolean
 
 	constructor(time_ms: number, callback: ()=> void, loop=false) {
@@ -30,10 +30,11 @@ export default class Timer {
 
 	start() {
 		this.timestamp = Date.now()
-		this.cancel() // cancel if previously started
 		if (this.loop) {
+			if (this.timeout) clearInterval(this.timeout)
 			this.timeout = setInterval(this.callback, this.time)
 		} else {
+			if (this.timeout) clearTimeout(this.timeout)
 			this.timeout = setTimeout(this.callback, this.time)
 		}
 	}
@@ -44,6 +45,7 @@ export default class Timer {
 				clearInterval(this.timeout as NodeJS.Timeout)
 			else
 				clearTimeout(this.timeout as NodeJS.Timeout)
+			this.timeout = 0
 		}
 	}
 
@@ -57,17 +59,6 @@ export default class Timer {
 				this.time -= elapsed_time
 			}
 			//does not set timeout = 0: allow skip() to work when timer is paused
-		}
-	}
-
-	cancel() {
-		if (this.timeout) {
-			if (this.loop) {
-				clearInterval(this.timeout as NodeJS.Timeout)
-			} else {
-				clearTimeout(this.timeout as NodeJS.Timeout)
-			}
-			this.timeout = 0
 		}
 	}
 

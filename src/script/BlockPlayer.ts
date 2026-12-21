@@ -123,7 +123,7 @@ export class BlockPlayer<SP extends SPB> {
                 next()
         })
         timer.start()
-        cmd.next = () => { timer.cancel(); next() }
+        cmd.next = () => { timer.stop(); next() }
     }
 
 //_______________________________process script_________________________________
