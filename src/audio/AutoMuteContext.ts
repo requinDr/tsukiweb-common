@@ -1,3 +1,4 @@
+import { addOnPageVisibilityChange, removeOnPageVisibilityChange } from "../utils/pageHide";
 import { autoPlayEnablingEvents } from "./utils";
 
 /**
@@ -35,9 +36,9 @@ export class AutoMuteAudioContext extends AudioContext {
             return
         this._autoMuteEnabled = value
         if (value)
-            document.addEventListener("visibilitychange", this._listener)
+            addOnPageVisibilityChange(this._listener)
         else
-            document.removeEventListener("visibilitychange", this._listener)
+            removeOnPageVisibilityChange(this._listener)
         this._update()
     }
 
@@ -51,7 +52,7 @@ export class AutoMuteAudioContext extends AudioContext {
         } else if (this._autoMuted || this.state != "suspended") {
             // resume has no effect if context is not suspended or if auto-muted
             resume = false
-        } else if (document.visibilityState == "hidden") {
+        } else if (document.hidden) {
             // context was suspended manually, but window is hidden now,
             // context will be resumed when window is displayed again
             this._autoMuted = true
@@ -65,7 +66,7 @@ export class AutoMuteAudioContext extends AudioContext {
     }
 
     private _update() {
-        if (this._autoMuteEnabled && document.visibilityState == "hidden") {
+        if (this._autoMuteEnabled && document.hidden) {
             if (this.state == "running") {
                 this.suspend()
                 this._autoMuted = true

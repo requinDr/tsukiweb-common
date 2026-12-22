@@ -1,4 +1,5 @@
 import { useEffect } from "react"
+import { addOnPageVisibilityChange, removeOnPageVisibilityChange } from "../utils/pageHide";
 
 /**
  * Activates a screen wake lock while `active` is true.
@@ -14,7 +15,7 @@ export function useWakeLock(active: boolean): void {
 		let sentinel: WakeLockSentinel | null = null
 
 		const acquire = async () => {
-			if (sentinel || isRequesting || document.visibilityState !== "visible") {
+			if (sentinel || isRequesting || document.hidden) {
 				return
 			}
 			isRequesting = true
@@ -37,17 +38,17 @@ export function useWakeLock(active: boolean): void {
 		}
 
 		const onVisibilityChange = () => {
-			if (document.visibilityState === 'visible') {
+			if (!document.hidden) {
 				acquire()
 			}
 		}
 
 		acquire()
-		document.addEventListener('visibilitychange', onVisibilityChange)
+		addOnPageVisibilityChange(onVisibilityChange)
 
 		return () => {
 			isCancelled = true
-			document.removeEventListener('visibilitychange', onVisibilityChange)
+			removeOnPageVisibilityChange(onVisibilityChange)
 			
 			if (sentinel) {
 				sentinel.release()

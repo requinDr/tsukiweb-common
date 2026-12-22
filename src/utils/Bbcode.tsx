@@ -1,6 +1,7 @@
 import { Link } from "wouter"
 import { CSSProperties, Fragment, PropsWithoutRef, ComponentPropsWithoutRef, ReactNode, cloneElement, isValidElement, memo, useEffect, useLayoutEffect, useMemo, useRef, JSX, useCallback } from "react"
 import { innerText } from "./utils"
+import { addOnPageVisibilityChange, removeOnPageVisibilityChange } from "./pageHide";
 
 
 type TagTranslator<T=string|undefined> = (tag: string, content: Array<string|JSX.Element>, arg: T, props?: Record<string, any>)=> JSX.Element
@@ -430,8 +431,8 @@ export const BBTypeWriter = memo(({text, dict = defaultBBcodeDict, charDelay,
 			else if (!pausedRef.current && !finished.current && delay.current != 0)
 				startAnim()
 		}
-		document.addEventListener("visibilitychange", onVisibilityChange)
-		return ()=> document.removeEventListener("visibilitychange", onVisibilityChange)
+		addOnPageVisibilityChange(onVisibilityChange)
+		return ()=> removeOnPageVisibilityChange(onVisibilityChange)
 	}, [startAnim, stopAnim])
 
 	const root = useMemo(()=> {

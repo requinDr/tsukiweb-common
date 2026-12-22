@@ -1,4 +1,5 @@
 import { JSONObject, NoMethods, PartialJSON } from "../types";
+import { addOnPageVisibilityChange } from "./pageHide";
 import { deepAssign, jsonDiff, jsonMerge } from "./utils";
 
 export abstract class Stored {
@@ -9,8 +10,8 @@ export abstract class Stored {
     this.#storage = session ? sessionStorage : localStorage
     this.#storageName = name
     if (saveOnBlur) {
-      document.addEventListener("visibilitychange", ()=> {
-        if (document.visibilityState == "hidden") {
+      addOnPageVisibilityChange(()=> {
+        if (document.hidden) {
           this.saveToStorage()
         }
       })
