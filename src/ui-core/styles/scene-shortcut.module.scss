@@ -5,7 +5,7 @@
 	flex-direction: column;
 	position: relative;
 	font-size: 1.1em;
-	background-color: var(--menu-container);
+	background-color: var(--scene-shortcut-bg, hsl(222 75% 7%));
 	overflow: clip;
 	height: 280px;
 	border-radius: 8px;
@@ -32,7 +32,7 @@
 		margin-bottom: 3em;
 
 		&.placeholder {
-			background-color: rgb(0 0 0 / 0.4);
+			background-color: transparent;
 		}
 	}
 	.text {
@@ -53,7 +53,7 @@
 		.sceneSubtitle {
 			margin-top: 0.2em;
 			font-size: .86em;
-			opacity: 0.8;
+			color: var(--text-muted);
 		}
 	}
 	&.attention {
