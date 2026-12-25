@@ -4,16 +4,16 @@
 	position: relative;
 	display: flex;
 	align-items: center;
-	gap: 1.3rem;
-	padding: .3rem var(--page-padding, 1rem);
-	font-size: .9rem;
-	padding-bottom: calc(.3rem + var(--safe-area-max-inset-bottom, 0px));
+	gap: 2rem;
+	padding: .55rem var(--page-padding, 1rem);
+	font-size: 1.05rem;
+	padding-bottom: calc(.95rem + var(--safe-area-max-inset-bottom, 0px));
 	color: var(--hints-bar-color, var(--text-color));
-	background-color: var(--hints-bar-bg, rgb(0 0 0 / 55%));
-	box-shadow: 0 0 0 100vmax var(--hints-bar-bg, rgb(0 0 0 / 55%));
+	background-color: var(--hints-bar-bg, hsl(222 60% 6% / 80%));
+	box-shadow: 0 0 0 100vmax var(--hints-bar-bg, hsl(222 60% 6% / 80%));
 	clip-path: inset(0 -100vmax);
 	border-top: 1px solid;
-	border-image: linear-gradient(var(--hints-bar-line, rgb(255 255 255 / 20%)) 0 0) 1 0 0 / 1px 0 0 / 0 100vmax;
+	border-image: linear-gradient(var(--hints-bar-line, transparent) 0 0) 1 0 0 / 1px 0 0 / 0 100vmax;
 
 	@include mobile-portrait {
 		padding: .75rem var(--page-padding, 1rem) calc(.75rem + var(--safe-area-max-inset-bottom, 0px));
@@ -41,13 +41,14 @@
 	border: 0;
 
 	kbd {
-		min-width: 1.8em;
-		padding: .1em .45em;
+		min-width: 1.9em;
+		padding: 0 .4em;
 		font-family: inherit;
-		font-size: .8em;
+		font-size: .65em;
+		line-height: 1.45;
 		text-align: center;
-		border: 1px solid var(--hints-key-border, rgb(255 255 255 / 35%));
-		border-radius: 3px;
+		border: 1.5px solid var(--hints-key-border, rgb(255 255 255 / 85%));
+		border-radius: 4px;
 	}
 
 	@media (pointer: coarse) {
